@@ -118,6 +118,7 @@ class AnalysisBatch(Base):
     analysis_version: Mapped[str] = mapped_column(String(30))
     rationale: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
 class BatchGame(Base):

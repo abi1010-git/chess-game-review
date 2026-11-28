@@ -97,21 +97,26 @@ def pool_label(key: tuple[str, str, bool | None]) -> str:
 def default_suggestion(s: Session, profile_id: int) -> dict:
     """The app's own pick for a first analysis: the player's latest games and earlier games to compare them with.
 
-    The period is the 30 days ending at the newest game (widened to 90 days, then a year, when that holds
-    fewer than 5 games). Returns {"roles": {game_id: "target" | "comparison"}, "from", "to"}.
+    The targets are the newest games (about a third of the history, between 5 and 20), so the pick is always a
+    small subset however the games are spread over time; the comparisons are older games of the same kind, no
+    more than there are targets. When the pick would still cover most of the history (a very short one) nothing
+    is marked, since a "suggestion" of everything says nothing. Returns {"roles": {game_id: "target" | "comparison"}, "from", "to"}.
     """
-    latest = s.scalar(select(func.max(Game.played_at)).where(Game.profile_id == profile_id))
-    if latest is None:
+    dates = list(s.scalars(select(Game.played_at).where(Game.profile_id == profile_id, Game.played_at.is_not(None))
+                           .order_by(Game.played_at.desc())))
+    if not dates:
         return {"roles": {}, "from": None, "to": None}
-    end = latest.date()
-    for days in (30, 90, 365):
-        start = end - timedelta(days=days - 1)
-        n = s.scalar(select(func.count(Game.id)).where(Game.profile_id == profile_id,
-                                                      Game.played_at >= _start(start))) or 0
-        if n >= 5:
-            break
-    result = suggest(s, profile_id, start, end)
+    n_targets = min(20, max(5, len(dates) // 3))
+    end = dates[0].date()
+    start = dates[min(n_targets, len(dates)) - 1].date()
+    result = suggest(s, profile_id, start, end, max_comparison=n_targets)
     roles = {gid: g["role"] for g in result["groups"] for gid in g["game_ids"]}
+    # Several games can share the boundary day; keep exactly the newest ones as targets.
+    newest = set(s.scalars(select(Game.id).where(Game.profile_id == profile_id, Game.played_at.is_not(None))
+                           .order_by(Game.played_at.desc(), Game.id.desc()).limit(n_targets)))
+    roles = {gid: r for gid, r in roles.items() if r != "target" or gid in newest}
+    if len(roles) > 0.8 * len(dates):
+        roles = {}
     return {"roles": roles, "from": start.isoformat(), "to": end.isoformat()}
 
 

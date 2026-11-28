@@ -177,6 +177,16 @@ def test_cancel_batch_stops_running_and_queued_jobs(client, history):
     assert progress["counts"] == {"cancelled": 2}
 
 
+def test_cancelling_one_batch_leaves_games_another_batch_still_wants(client, history):
+    first = client.post("/api/analysis/batches", json={"game_ids": [history["t1"], history["t2"]]}).json()
+    second = client.post("/api/analysis/batches", json={"game_ids": [history["t1"], history["t2"]]}).json()
+    client.post(f"/api/analysis/batches/{first['id']}/cancel")
+    assert client.get(f"/api/analysis/batches/{first['id']}").json()["progress"]["counts"] == {"cancelled": 2}
+    assert client.get(f"/api/analysis/batches/{second['id']}").json()["progress"]["counts"] == {"queued": 2}
+    client.post(f"/api/analysis/batches/{second['id']}/cancel")  # nobody else wants them now
+    assert client.get(f"/api/analysis/batches/{second['id']}").json()["progress"]["counts"] == {"cancelled": 2}
+
+
 def test_games_list_marks_suggested_games_and_can_filter_to_them(client, history):
     allg = client.get("/api/games", params={"limit": 200}).json()
     marked = {g["id"]: g["suggested"] for g in allg["items"] if g["suggested"]}

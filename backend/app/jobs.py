@@ -157,15 +157,22 @@ def fail(s: Session, job_id: int, worker_id: str, error: str) -> bool:
 
 
 def cancel_batch(s: Session, profile_id: int, batch_id: int) -> int:
-    """Cancel this batch's jobs that have not finished. Running jobs lose their lease."""
-    game_ids = select(BatchGame.game_id).where(BatchGame.batch_id == batch_id)
+    """Cancel this batch. Jobs are shared between batches (one per game and version), so a job is only
+    cancelled when no other live batch of the same version still wants that game."""
     batch = s.get(AnalysisBatch, batch_id)
     if batch is None or batch.profile_id != profile_id:
         return 0
+    batch.cancelled_at = batch.cancelled_at or utcnow()
+    mine = select(BatchGame.game_id).where(BatchGame.batch_id == batch_id)
+    wanted_elsewhere = (select(BatchGame.game_id)
+                        .join(AnalysisBatch, AnalysisBatch.id == BatchGame.batch_id)
+                        .where(BatchGame.batch_id != batch_id, AnalysisBatch.profile_id == profile_id,
+                               AnalysisBatch.analysis_version == batch.analysis_version,
+                               AnalysisBatch.cancelled_at.is_(None)))
     res = s.execute(
         update(AnalysisJob)
-        .where(AnalysisJob.game_id.in_(game_ids), AnalysisJob.analysis_version == batch.analysis_version,
-               AnalysisJob.status.in_(ACTIVE))
+        .where(AnalysisJob.game_id.in_(mine), AnalysisJob.game_id.not_in(wanted_elsewhere),
+               AnalysisJob.analysis_version == batch.analysis_version, AnalysisJob.status.in_(ACTIVE))
         .values(status="cancelled", lease_owner=None, lease_expires_at=None, finished_at=utcnow()))
     s.commit()
     return res.rowcount or 0
@@ -177,11 +184,14 @@ def batch_progress(s: Session, batch: AnalysisBatch) -> dict:
         .outerjoin(AnalysisJob, and_(AnalysisJob.game_id == BatchGame.game_id,
                                      AnalysisJob.analysis_version == batch.analysis_version))
         .where(BatchGame.batch_id == batch.id)).all()
-    counts = Counter(r.status or "missing" for r in rows)
+    def status(r):  # a cancelled batch shows its unfinished games as cancelled even if another batch still runs them
+        st = r.status or "missing"
+        return "cancelled" if batch.cancelled_at and st in ACTIVE else st
+    counts = Counter(status(r) for r in rows)
     return {
         "total": len(rows),
         "counts": dict(counts),
-        "games": [{"game_id": r.game_id, "role": r.role, "status": r.status or "missing", "error": r.last_error}
+        "games": [{"game_id": r.game_id, "role": r.role, "status": status(r), "error": r.last_error}
                   for r in rows],
     }
 
