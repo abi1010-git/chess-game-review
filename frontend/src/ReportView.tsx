@@ -136,6 +136,30 @@ export function ReportView({ gameId, initialPly, onOpen, onBack, onStudy }: {
   return (
     <div className="stack">
       {header}
+      <section className="card">
+        <div className="review">
+          <div className="board-col review-board">
+            <Board fen={p.fen_before} flipped={flipped} lastMove={p.uci} arrow={showBest && p.best_uci !== p.uci ? p.best_uci : null} />
+            <div className="board-controls">
+              <button onClick={() => setPly(0)} aria-label="First move">⏮</button>
+              <button onClick={() => setPly(Math.max(0, p.ply - 1))} aria-label="Previous move">◀</button>
+              <span className="muted small">Before {label(p, p.san)}</span>
+              <button onClick={() => setPly(Math.min(r.plies.length - 1, p.ply + 1))} aria-label="Next move">▶</button>
+              <button onClick={() => setPly(r.plies.length - 1)} aria-label="Last move">⏭</button>
+            </div>
+            <label className="inline">
+              <input type="checkbox" checked={showBest} onChange={(e) => setShowBest(e.target.checked)} /> Show the engine's move as an arrow
+            </label>
+          </div>
+          <div className="detail-col">
+            <MoveDetail p={p} findings={fs} />
+            {decision?.comparison && <ComparisonBlock d={decision} onOpen={onOpen} />}
+            <MoveList plies={r.plies} current={p.ply} onSelect={setPly} findingsByPly={findingsByPly} />
+          </div>
+        </div>
+        <EvalGraph plies={r.plies} current={p.ply} onSelect={setPly} />
+      </section>
+
       <Verdict r={r} onJump={setPly} />
       {r.loss && <LossCard loss={r.loss} onJump={setPly} />}
       <CoachCard gameId={g.id} onJump={setPly} onOpen={onOpen} onStudy={onStudy} />
@@ -157,29 +181,6 @@ export function ReportView({ gameId, initialPly, onOpen, onBack, onStudy }: {
         })}
       </div>
 
-      <section className="card">
-        <div className="review">
-          <div className="board-col">
-            <Board fen={p.fen_before} flipped={flipped} lastMove={p.uci} arrow={showBest && p.best_uci !== p.uci ? p.best_uci : null} />
-            <div className="board-controls">
-              <button onClick={() => setPly(0)} aria-label="First move">⏮</button>
-              <button onClick={() => setPly(Math.max(0, p.ply - 1))} aria-label="Previous move">◀</button>
-              <span className="muted small">Before {label(p, p.san)}</span>
-              <button onClick={() => setPly(Math.min(r.plies.length - 1, p.ply + 1))} aria-label="Next move">▶</button>
-              <button onClick={() => setPly(r.plies.length - 1)} aria-label="Last move">⏭</button>
-            </div>
-            <label className="inline">
-              <input type="checkbox" checked={showBest} onChange={(e) => setShowBest(e.target.checked)} /> Show the engine's move as an arrow
-            </label>
-          </div>
-          <div className="detail-col">
-            <MoveDetail p={p} findings={fs} />
-            {decision?.comparison && <ComparisonBlock d={decision} onOpen={onOpen} />}
-            <MoveList plies={r.plies} current={p.ply} onSelect={setPly} findingsByPly={findingsByPly} />
-          </div>
-        </div>
-        <EvalGraph plies={r.plies} current={p.ply} onSelect={setPly} />
-      </section>
 
       <section className="card">
         <h3>Findings</h3>

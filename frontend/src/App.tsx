@@ -12,11 +12,11 @@ import { coach } from "./api";
 
 export type Tab = "home" | "history" | "import" | "suggest" | "queue";
 const TABS: { id: Tab; label: string }[] = [
-  { id: "import", label: "1. Import" },
-  { id: "history", label: "2. Pick games" },
-  { id: "queue", label: "3. Analysis" },
-  { id: "home", label: "Your progress" },
-  { id: "suggest", label: "Suggest by period" },
+  { id: "home", label: "Progress" },
+  { id: "import", label: "Import games" },
+  { id: "history", label: "Pick games" },
+  { id: "queue", label: "Analysis" },
+  { id: "suggest", label: "Compare periods" },
 ];
 
 /** The tab named in the address bar (#import, #history, ...), if any. */
@@ -79,38 +79,52 @@ export function App() {
   return (
     <>
       <header className="top">
-        <div className="brand" role="button" tabIndex={0} onClick={() => go("home")} onKeyDown={(e) => e.key === "Enter" && go("home")}>
+        <button type="button" className="brand" onClick={() => go("home")}>
           <span className="logo" aria-hidden>♞</span>
           <span>Chess Game Review</span>
-        </div>
-        <nav>
-          {TABS.map((t) => (
-            <button key={t.id} className={!report && !study && tab === t.id ? "on" : ""} onClick={() => go(t.id)}>{t.label}</button>
-          ))}
-        </nav>
+        </button>
       </header>
-      {waking && (
-        <p className="notice notice-info waking">
-          <span className="spinner" style={{ display: "inline-block" }} /> Waking up the server. It sleeps when nobody is using it, so the first visit can take up to a minute.
-        </p>
-      )}
-      <SpaceBar version={gamesVersion} onChanged={() => { setReport(null); setStudy(null); setTab(tabFromHash() ?? "home"); bumpGames(); bumpQueue(); }} />
       <main>
-        {/* Keep the import view mounted so its progress polling continues on other tabs. */}
-        {studyError && <p className="notice notice-error">{studyError}</p>}
-        <div hidden={report !== null || study !== null || tab !== "import"}><ImportView onImported={bumpGames} onNext={() => go("history")} /></div>
-        {tab === null && !report ? <p className="muted">Loading…</p> : study !== null ? (
-          <StudyView studyId={study} onBack={() => go(tab ?? "home")} onOpenReport={(id) => open(id)} />
-        ) : report ? (
-          <ReportView gameId={report.gameId} initialPly={report.ply} onOpen={open} onBack={() => go(report.from)} onStudy={startStudy} />
-        ) : (
-          <>
-            {tab === "home" && <DashboardView refreshKey={gamesVersion + queueVersion} onOpen={open} onGo={go} onStudy={startStudy} onResume={resume} />}
-            {tab === "history" && <HistoryView refreshKey={gamesVersion + queueVersion} onQueued={() => { bumpQueue(); go("queue"); }} onOpen={open} onGo={go} />}
-            {tab === "suggest" && <SuggestView onQueued={() => { bumpQueue(); bumpGames(); go("queue"); }} />}
-            {tab === "queue" && <QueueView refreshKey={queueVersion} onGo={go} />}
-          </>
+        {!report && study === null && (tab === "import" || tab === "home" || tab === null) && (
+          <section className="product-hero" aria-labelledby="product-title">
+            <div>
+              <div className="eyebrow">Your games, reviewed together</div>
+              <h1 id="product-title">Find the mistakes<br />you keep making.</h1>
+              <p>Turn your Lichess, Chess.com, or PGN games into a clear plan for what to practice next.</p>
+            </div>
+            <button className="primary" onClick={() => { go("import"); requestAnimationFrame(() => document.getElementById("import-workspace")?.focus()); }}>Import my games</button>
+          </section>
         )}
+        <section className="workspace" aria-label="Chess review workspace">
+          <nav className="workspace-nav" aria-label="Chess review">
+            {TABS.map((t) => (
+              <button key={t.id} aria-current={!report && study === null && tab === t.id ? "page" : undefined} className={!report && !study && tab === t.id ? "on" : ""} onClick={() => go(t.id)}>{t.label}</button>
+            ))}
+          </nav>
+          {waking && (
+            <p className="notice notice-info waking">
+              <span className="spinner" style={{ display: "inline-block" }} /> Waking up the server. It sleeps when nobody is using it, so the first visit can take up to a minute.
+            </p>
+          )}
+          <SpaceBar version={gamesVersion} onChanged={() => { setReport(null); setStudy(null); setTab(tabFromHash() ?? "home"); bumpGames(); bumpQueue(); }} />
+          <div className="workspace-content">
+            {/* Keep the import view mounted so its progress polling continues on other tabs. */}
+            {studyError && <p className="notice notice-error">{studyError}</p>}
+            <div id="import-workspace" tabIndex={-1} hidden={report !== null || study !== null || tab !== "import"}><ImportView onImported={bumpGames} onNext={() => go("history")} /></div>
+            {tab === null && !report ? <p className="muted">Loading…</p> : study !== null ? (
+              <StudyView studyId={study} onBack={() => go(tab ?? "home")} onOpenReport={(id) => open(id)} />
+            ) : report ? (
+              <ReportView gameId={report.gameId} initialPly={report.ply} onOpen={open} onBack={() => go(report.from)} onStudy={startStudy} />
+            ) : (
+              <>
+                {tab === "home" && <DashboardView refreshKey={gamesVersion + queueVersion} onOpen={open} onGo={go} onStudy={startStudy} onResume={resume} />}
+                {tab === "history" && <HistoryView refreshKey={gamesVersion + queueVersion} onQueued={() => { bumpQueue(); go("queue"); }} onOpen={open} onGo={go} />}
+                {tab === "suggest" && <SuggestView onQueued={() => { bumpQueue(); bumpGames(); go("queue"); }} />}
+                {tab === "queue" && <QueueView refreshKey={queueVersion} onGo={go} />}
+              </>
+            )}
+          </div>
+        </section>
       </main>
     </>
   );

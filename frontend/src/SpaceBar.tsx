@@ -20,13 +20,13 @@ export function SpaceBar({ version, onChanged }: { version: number; onChanged: (
     <div className="space-bar">
       <span>
         {info.games === 0
-          ? "New here? Try the whole workflow in one click with a sample history, or import your own games."
+          ? "See a progress dashboard, game review, and study plan with sample games."
           : `Your private space holds ${info.games} game${info.games === 1 ? "" : "s"}. It is tied to this browser, and deleted after ${info.retention_days} idle days.`}
       </span>
       <span className="space-actions">
         {info.games === 0 && info.sample_available && (
           <button className="primary" disabled={busy} onClick={() => run(async () => { await me.loadSample(); window.location.hash = "#home"; })}>
-            {busy ? "Loading…" : "Try a sample history"}
+            {busy ? "Loading…" : "Explore sample"}
           </button>
         )}
         {info.has_space && info.games > 0 && <a href="/api/me/export" className="linkbtn">Download my data</a>}

@@ -41,13 +41,37 @@ export function DashboardView({ refreshKey, onOpen, onGo, onStudy, onResume }: {
   const c = d.coverage;
   const focus = d.recurring.find((r) => r.status !== "single") ?? d.recurring[0];
 
+  const example = focus?.examples[0];
+
   return (
     <div className="stack">
       {(d.coverage.queued + d.coverage.running > 0 || d.worker_error) && <WorkerBanner s={d} />}
+      {c.analyzed > 0 && (
+        <div className="dashboard-overview">
+          <section className="card">
+            <div className="eyebrow">Your progress</div>
+            <h2>How your decisions are changing</h2>
+            <div className="overview-metrics">
+              <div><strong>{c.analyzed}</strong><span>Games analyzed</span></div>
+              <div><strong>{c.games}</strong><span>Games imported</span></div>
+            </div>
+            <h3>Accuracy by month</h3>
+            <TrendChart trends={d.trends} />
+          </section>
+          {focus && (
+            <section className="card">
+              <div className="eyebrow">{focus.status === "recurring" ? "Top recurring mistake" : "Finding to review"}</div>
+              <h2>{focus.label}</h2>
+              <p>Found in {focus.games} analyzed {focus.games === 1 ? "game" : "games"}.</p>
+              {example && <button className="primary" onClick={() => onOpen(example.game_id, example.ply)}>Review the position</button>}
+            </section>
+          )}
+        </div>
+      )}
       <div className="home">
         <section className="card panel">
           <div className="table-head">
-            <h2>How You've Been Playing</h2>
+            <h2>Analysis details</h2>
             <span className="muted">
               {c.analyzed} of {c.games} games analyzed
               {c.queued + c.running > 0 ? ` · ${c.running} running, ${c.queued} queued` : ""}
@@ -67,9 +91,6 @@ export function DashboardView({ refreshKey, onOpen, onGo, onStudy, onResume }: {
             </div>
           ) : (
             <>
-              <h3>Accuracy by month</h3>
-              <TrendChart trends={d.trends} />
-
               <h3 className="gap">By phase</h3>
               <div className="table-wrap">
                 <table>
